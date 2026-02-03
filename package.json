@@ -1,0 +1,7 @@
+{
+  "name": "noe-portfolio",
+  "private": true,
+  "dependencies": {
+    "@netlify/neon": "^1.0.0"
+  }
+}

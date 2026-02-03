@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin | Messages</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      body {
+        background: #f7f4ef;
+      }
+
+      .admin-page {
+        max-width: 1000px;
+        margin: 40px auto 80px;
+        background: #fff;
+        padding: 32px;
+        border-radius: 20px;
+        box-shadow: 0 20px 50px rgba(16, 16, 20, 0.12);
+      }
+
+      .admin-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .admin-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .admin-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+        font-size: 14px;
+      }
+
+      .admin-table th,
+      .admin-table td {
+        text-align: left;
+        border-bottom: 1px solid rgba(16, 16, 20, 0.12);
+        padding: 12px 8px;
+        vertical-align: top;
+      }
+
+      .admin-table th {
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-size: 12px;
+      }
+
+      .admin-muted {
+        color: rgba(16, 16, 20, 0.6);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="admin-page">
+      <div class="admin-header">
+        <div>
+          <h1>Messages de contact</h1>
+          <p class="admin-muted">Acces protege par identifiants.</p>
+        </div>
+        <div class="admin-actions">
+          <a class="btn primary" href="index.html">Retour portfolio</a>
+          <button class="btn ghost" id="refresh">Rafraichir</button>
+        </div>
+      </div>
+
+      <div id="status" class="admin-muted">Chargement...</div>
+      <table class="admin-table" id="table" hidden>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Nom</th>
+            <th>Email</th>
+            <th>Message</th>
+            <th>Langue</th>
+            <th>User Agent</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="admin-actions" style="margin-top: 16px;">
+        <button class="btn ghost" id="export">Exporter CSV</button>
+      </div>
+    </main>
+
+    <script>
+      const statusEl = document.getElementById("status");
+      const table = document.getElementById("table");
+      const tbody = table.querySelector("tbody");
+      const refreshBtn = document.getElementById("refresh");
+      const exportBtn = document.getElementById("export");
+      let cachedRows = [];
+
+      const promptCredentials = () => {
+        const user = prompt("Admin user");
+        const pass = prompt("Admin password");
+        if (!user || !pass) {
+          return null;
+        }
+        return btoa(`${user}:${pass}`);
+      };
+
+      const renderRows = (rows) => {
+        tbody.innerHTML = "";
+        cachedRows = rows;
+        rows.forEach((row) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${new Date(row.created_at).toLocaleString()}</td>
+            <td>${row.name || ""}</td>
+            <td>${row.email || ""}</td>
+            <td>${row.message || ""}</td>
+            <td>${row.locale || ""}</td>
+            <td>${row.user_agent || ""}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      };
+
+      const loadMessages = async () => {
+        statusEl.textContent = "Chargement...";
+        table.hidden = true;
+        const token = promptCredentials();
+        if (!token) {
+          statusEl.textContent = "Identifiants manquants.";
+          return;
+        }
+        const response = await fetch("/.netlify/functions/admin-messages", {
+          headers: {
+            Authorization: `Basic ${token}`
+          }
+        });
+        if (!response.ok) {
+          statusEl.textContent = "Acces refuse.";
+          return;
+        }
+        const rows = await response.json();
+        renderRows(rows);
+        table.hidden = false;
+        statusEl.textContent = `${rows.length} message(s)`;
+      };
+
+      refreshBtn.addEventListener("click", loadMessages);
+      exportBtn.addEventListener("click", () => {
+        if (!cachedRows.length) {
+          statusEl.textContent = "Aucun message a exporter.";
+          return;
+        }
+        const headers = ["date", "name", "email", "message", "locale", "user_agent"];
+        const csv = [
+          headers.join(","),
+          ...cachedRows.map((row) => {
+            const values = [
+              new Date(row.created_at).toISOString(),
+              row.name || "",
+              row.email || "",
+              row.message || "",
+              row.locale || "",
+              row.user_agent || ""
+            ];
+            return values
+              .map((value) => `"${String(value).replace(/\"/g, '""')}"`)
+              .join(",");
+          })
+        ].join("\\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "contact-messages.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      });
+      loadMessages();
+    </script>
+  </body>
+</html>
