@@ -1,6 +1,9 @@
 {
   "name": "noe-portfolio",
   "private": true,
+  "scripts": {
+    "build": "echo \"no build\""
+  },
   "dependencies": {
     "@netlify/neon": "^1.0.0"
   }
